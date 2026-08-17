@@ -1,0 +1,35 @@
+api_version = "2026-01"
+
+[[extensions]]
+uid = "8c4f9e2a-3d7b-41c0-9e5a-7f8d2b6c1e9d"
+type = "web_pixel_extension"
+name = "behavior-pixel"
+handle = "behavior-pixel"
+
+runtime_context = "strict"
+
+[extensions.customer_privacy]
+# 上线时改回true
+analytics = false
+marketing = false
+preferences = false
+sale_of_data = "disabled"
+
+[extensions.settings]
+type = "object"
+
+[extensions.settings.fields.apiEndpoint]
+name = "API Endpoint"
+description = "Base URL of the customer-behavior-tracker app backend (set automatically on pixel activation)"
+type = "single_line_text_field"
+validations = [
+  { name = "min", value = "1" }
+]
+
+[extensions.settings.fields.salesAgentWsUrl]
+name = "Sales Agent WebSocket URL"
+description = "Base URL used by the storefront pixel to open a WebSocket for real-time AI action cards"
+type = "single_line_text_field"
+validations = [
+  { name = "min", value = "1" }
+]

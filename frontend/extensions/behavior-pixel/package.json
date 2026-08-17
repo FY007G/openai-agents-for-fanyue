@@ -1,0 +1,10 @@
+{
+  "name": "behavior-pixel",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Web pixel that forwards Shopify standard events to the customer-behavior-tracker backend.",
+  "dependencies": {
+    "@shopify/web-pixels-extension": "^0.4.0"
+  }
+}

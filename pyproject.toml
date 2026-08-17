@@ -1,0 +1,58 @@
+[project]
+name = "ai-sales-chatbot"
+version = "0.1.0"
+description = "AI Sales Chatbot built on OpenAI Agents SDK — 2-Agent e-commerce architecture"
+requires-python = ">=3.10"
+dependencies = [
+    "openai-agents[litellm]>=0.17",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.12",
+    "python-dotenv>=1.0",
+    "elasticsearch[async]>=8.0,<9.0",
+    "aiohttp>=3.9",
+    "redis>=5.0",
+    "arize-phoenix>=7.0",
+    "openinference-instrumentation-openai-agents>=0.1",
+    # Gateway dependencies
+    "sqlalchemy[asyncio]>=2.0",
+    "aiomysql>=0.2",
+    "httpx>=0.27",
+    "PyJWT>=2.8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+norecursedirs = ["openai-agents-python", "scripts"]
+markers = [
+    "e2e: end-to-end tests (require running server, run with -m e2e)",
+    "integration: integration tests with mocked external clients",
+]
+addopts = "-m 'not e2e'"
+filterwarnings = [
+    # Third-party: ldap3/pyasn1 uses deprecated tagMap/typeMap (Phoenix dependency)
+    "ignore:tagMap is deprecated:DeprecationWarning:ldap3",
+    "ignore:typeMap is deprecated:DeprecationWarning:ldap3",
+    # Third-party: agents SDK internal MCPServerStreamableHTTP deprecation
+    "ignore:.*MCPServerStreamableHTTP",
+    # Third-party: agents SDK models use Pydantic V1 json_encoders
+    "ignore:.*json_encoders",
+]

@@ -1,0 +1,14 @@
+node_modules
+.dev.sqlite
+.dev.sqlite-journal
+*.sqlite
+build
+extensions/*/dist
+.shopify
+.react-router
+.vscode/
+tailwindcss-*.log
+*.bak
+.graphqlrc.ts
+.env
+cloud.log

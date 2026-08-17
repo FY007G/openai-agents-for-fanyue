@@ -1,0 +1,6 @@
+- [ ] Replace the "SHOPIFY_APP_URL" in ".env", "shopify.app.toml"; "default" in "sales-agent-embed.liquid"; "redirect_urls" in "shopify.app.toml"; "apiEndpoint" in  "sales_agent.js" to a stable url.
+- [ ] Change "analytics" in "shopify.extension,toml" back to "true".
+- [ ] More languages support in customer tracker interface.
+- [ ] Change the fake call to LLM in "app\agents\sales_agent.py" and "app\agents\store_manager.py" back to real call. Change the payload implement back in "app\dispatcher\dispatcher.py". Change the action_type back in "app\agents\sales_agent.py".
+- [ ] Change "ex" in app\dispatcher\validators.py from "1" back to the original value.
+- [ ] Change the connection method that the backend to the frontend from polling to WebSocket or SSE.

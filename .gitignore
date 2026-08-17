@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment
+.venv/
+
+# Environment variables (contains secrets)
+.env
+develop.env
+production.env
+local_secrets.env
+
+# Shop config (contains access tokens)
+scripts/shops.json
+
+# SQLite databases
+*.db
+*.db-shm
+*.db-wal
+
+# Uploads directory
+uploads/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+
+# Pytest
+.pytest_cache/
+
+# Coverage
+htmlcov/
+.coverage
+
+# Logs
+*.log
+
+# External repos / reference code
+openai-agents-python/
+
+# Runtime data
+traces.jsonl
+workspace/
+.git_version
+agent_return.txt
+traces/*.log
+traces/*.jsonl
+
+# Frontend
+node_modules/
+frontend/build/
+frontend/.react-router/
+frontend/.shopify/
+
+# WIP docs
+【WIP】Sales Agent_ AI技术能力需求.docx
+【WIP】Sales Agent_ AI技术能力需求.md

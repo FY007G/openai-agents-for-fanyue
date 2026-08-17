@@ -1,0 +1,14 @@
+openai-agents[litellm]>=0.17
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.12
+python-dotenv>=1.0
+cryptography>=42
+elasticsearch[async]>=8.0,<9.0
+aiohttp>=3.9
+redis>=5.0
+aiomysql>=0.2.0
+arize-phoenix>=7.0
+openinference-instrumentation-openai-agents>=0.1
+lingua-language-detector>=2.0
+babel>=2.12

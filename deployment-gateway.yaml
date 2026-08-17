@@ -1,0 +1,103 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-sales-gateway-env
+  namespace: ai-sales
+data:
+  AGENTS_URL: "http://ai-sales-agent:9876"
+  GATEWAY_AGENT_SHARED_SECRET: "changeme"
+  GATEWAY_MYSQL_DATABASE: "chatbot"
+  GATEWAY_PORT: "8001"
+  GATEWAY_PUBLIC_URL: "https://ai-sales-gateway.example.com"
+  MYSQL_DATABASE: "chatbot"
+  MYSQL_HOST: "mysql-service.infra"
+  MYSQL_PASSWORD: "changeme"
+  MYSQL_POOL_MAX_SIZE: "5"
+  MYSQL_POOL_MIN_SIZE: "2"
+  MYSQL_PORT: "3306"
+  MYSQL_USER: "changeme"
+  SHOPIFY_API_SECRET: "changeme"
+  SHOPIFY_APP_API_KEY: "changeme"
+  SKIP_LOCAL_ENV_FALLBACK: "1"
+  # 迁移由 init container 专属执行，关掉 entrypoint 里的重复迁移
+  SKIP_MIGRATIONS: "1"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-sales-gateway
+  namespace: ai-sales
+  labels:
+    app: ai-sales-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-sales-gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    metadata:
+      labels:
+        app: ai-sales-gateway
+    spec:
+      initContainers:
+        - name: db-migrate
+          image: your-registry.example.com/wair/ai-sales-gateway:graphql-54beb27-202606221817
+          imagePullPolicy: IfNotPresent
+          command: ["alembic", "-c", "alembic.ini", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: ai-sales-gateway-env
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      containers:
+        - name: gateway
+          image: your-registry.example.com/wair/ai-sales-gateway:graphql-54beb27-202606221817
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: ai-sales-gateway-env
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-sales-gateway
+  namespace: ai-sales
+  labels:
+    app: ai-sales-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-sales-gateway
+  ports:
+    - port: 8001
+      targetPort: 8001
+      protocol: TCP
+  sessionAffinity: None

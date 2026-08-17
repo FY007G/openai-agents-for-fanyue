@@ -1,0 +1,116 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-sales-agent-env
+  namespace: ai-sales
+data:
+  BILINGUAL_SEARCH_ENABLED: "true"
+  HUMAN_HANDOFF_MODE: "sse"
+  EMBEDDING_DIMENSIONS: "1024"
+  EMBEDDING_MODEL: "BAAI/bge-m3"
+  GATEWAY_AGENT_SHARED_SECRET: "changeme"
+  GATEWAY_URL: "http://ai-sales-gateway:8001"
+  HOST: "0.0.0.0"
+  HYBRID_SEARCH_ENABLED: "true"
+  LANG_CONFIDENCE_THRESHOLD: "0.4"
+  LLM_FALLBACK_API_BASE: "https://api.openai.com/v1"
+  LLM_FALLBACK_API_KEY: "changeme"
+  LLM_FALLBACK_MODEL: "openai/gpt-4.1-mini"
+  LLM_PRIMARY_API_BASE: "https://api.gpugeek.com/v1"
+  LLM_PRIMARY_API_KEY: "changeme"
+  LLM_PRIMARY_MODEL: "openai/Vendor2/Gemini-3.5-flash"
+  LLM_ROUTER_ALLOWED_FAILS: "3"
+  LLM_ROUTER_COOLDOWN_TIME: "30"
+  LLM_ROUTER_NUM_RETRIES: "3"
+  LLM_ROUTER_RETRY_AFTER: "2"
+  LOG_LEVEL: "DEBUG"
+  MYSQL_CONNECT_TIMEOUT: "10"
+  MYSQL_DATABASE: "chatbot"
+  MYSQL_HOST: "mysql-service.infra"
+  MYSQL_PASSWORD: "changeme"
+  MYSQL_POOL_MAX_SIZE: "5"
+  MYSQL_POOL_MIN_SIZE: "2"
+  MYSQL_PORT: "3306"
+  MYSQL_USER: "changeme"
+  PORT: "9876"
+  PRODUCT_HYBRID_ENABLED: "true"
+  PRODUCT_RERANK_ENABLED: "true"
+  PRODUCT_RERANK_THRESHOLD: "0.0002"
+  PRODUCT_SEARCH_BACKEND: "shopify"
+  REDIS_DB: "0"
+  REDIS_HOST: "redis-master.infra"
+  REDIS_PASSWORD: "changeme"
+  REDIS_PORT: "6379"
+  RERANK_ENABLED: "true"
+  RERANK_MODEL: "BAAI/bge-reranker-v2-m3"
+  SESSION_DB_PATH: "sessions.db"
+  SILICONFLOW_API_KEY: "changeme"
+  SILICONFLOW_BASE_URL: "https://api.siliconflow.cn/v1"
+  SKIP_LOCAL_ENV_FALLBACK: "1"
+  TRACE_JSONL_PATH: "/app/data/traces/traces.jsonl"
+  TRACKING_API_KEY: "changeme"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-sales-agent
+  namespace: ai-sales
+  labels:
+    app: ai-sales-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-sales-agent
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    metadata:
+      labels:
+        app: ai-sales-agent
+    spec:
+      containers:
+        - name: agent
+          image: your-registry.example.com/wair/ai-sales-agent:graphql-54beb27-202606221811
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9876
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: ai-sales-agent-env
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-sales-agent
+  namespace: ai-sales
+  labels:
+    app: ai-sales-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-sales-agent
+  ports:
+    - port: 9876
+      targetPort: 9876
+      protocol: TCP
+  sessionAffinity: None

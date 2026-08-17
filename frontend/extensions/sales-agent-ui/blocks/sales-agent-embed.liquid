@@ -1,0 +1,32 @@
+{% comment %} App Embed Block — 自动注入到所有页面 {% endcomment %}
+<script>
+  window.__salesAgentConfig = {
+    apiEndpoint: {{ settings.api_endpoint | default: "https://backend.example.com" | json }},
+    shop: {{ shop.permanent_domain | json }},
+    chat_enabled: {{ settings.chat_enabled | default: true | json }}
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15/marked.min.js" defer></script>
+<script src="{{ 'sales-agent.js' | asset_url }}" async defer></script>
+<link rel="stylesheet" href="{{ 'sales-agent.css' | asset_url }}">
+
+{% schema %}
+{
+  "name": "Sales Agent UI",
+  "target": "body",
+  "settings": [
+    {
+      "type": "text",
+      "id": "api_endpoint",
+      "label": "API Endpoint",
+      "default": "https://backend.example.com"
+    },
+    {
+      "type": "checkbox",
+      "id": "chat_enabled",
+      "label": "Enable Chat Widget",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

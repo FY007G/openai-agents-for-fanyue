@@ -1,0 +1,22 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+#client_id = "changeme"
+client_id = "changeme"
+application_url = "https://app.example.com"
+embedded = true
+name = "True Sales Agent"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "write_themes,read_themes,read_orders,read_products,read_discounts,write_pixels,read_customer_events"
+
+[auth]
+redirect_urls = [ "https://app.example.com/api/auth", "https://app.example.com/api/auth/callback" ]
+
+[webhooks]
+api_version = "2026-07"
+
+[build]
+include_config_on_deploy = true
+automatically_update_urls_on_dev = true
+

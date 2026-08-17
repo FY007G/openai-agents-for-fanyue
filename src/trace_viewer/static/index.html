@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trace Viewer</title>
+<style>
+:root {
+  --bg: #0f172a; --surface: #1e293b; --surface2: #334155;
+  --border: #475569; --text: #e2e8f0; --text2: #94a3b8;
+  --blue: #3b82f6; --purple: #8b5cf6; --green: #22c55e;
+  --orange: #f59e0b; --red: #ef4444; --cyan: #06b6d4; --gray: #64748b;
+  --pink: #ec4899;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+a { color: var(--blue); text-decoration: none; } a:hover { text-decoration: underline; }
+button { cursor: pointer; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 12px; font-size: 13px; }
+button:hover { background: var(--border); }
+input, select { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 13px; }
+#app { max-width: 1400px; margin: 0 auto; padding: 16px; }
+.nav { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--surface2); }
+.nav h1 { font-size: 18px; font-weight: 600; }
+.stats-bar { background: var(--surface); border-radius: 6px; padding: 10px 16px; margin-bottom: 16px; display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: var(--text2); }
+.stats-bar .val { color: var(--text); font-weight: 600; }
+.filters { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--surface2); }
+th { color: var(--text2); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+tr:hover { background: var(--surface); }
+.badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+.badge-red { background: var(--red); color: #fff; }
+.badge-blue { background: var(--blue); color: #fff; }
+.badge-green { background: var(--green); color: #fff; }
+.badge-purple { background: var(--purple); color: #fff; }
+.badge-cyan { background: var(--cyan); color: #000; }
+.badge-orange { background: var(--orange); color: #000; }
+.badge-gray { background: var(--gray); color: #fff; }
+.trace-id { font-family: monospace; font-size: 12px; }
+.back-link { font-size: 13px; margin-bottom: 12px; display: inline-block; }
+.empty { color: var(--text2); padding: 40px; text-align: center; }
+
+/* ── Execution Flow ─────────────────────────────────────────────── */
+.flow-container { display: flex; gap: 0; }
+.flow-main { flex: 1; min-width: 0; }
+.flow-sidebar { width: 380px; min-width: 380px; border-left: 1px solid var(--surface2); padding-left: 16px; }
+
+/* Turn block */
+.turn-block { margin-bottom: 20px; border: 1px solid var(--surface2); border-radius: 8px; overflow: hidden; }
+.turn-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); cursor: pointer; user-select: none; }
+.turn-header:hover { background: var(--surface2); }
+.turn-header .turn-num { font-size: 12px; color: var(--text2); min-width: 60px; }
+.turn-header .turn-agent { font-size: 13px; font-weight: 600; }
+.turn-header .turn-duration { font-size: 12px; color: var(--text2); margin-left: auto; }
+.turn-header .turn-chevron { color: var(--text2); transition: transform 0.15s; }
+.turn-header.open .turn-chevron { transform: rotate(90deg); }
+.turn-body { padding: 0; }
+.turn-body.collapsed { display: none; }
+
+/* Step row — each action within a turn */
+.step { border-top: 1px solid var(--surface2); padding: 10px 14px; }
+.step-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; cursor: pointer; }
+.step-head:hover { opacity: 0.85; }
+.step-icon { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.step-icon.ig-guardrail { background: var(--orange); color: #000; }
+.step-icon.ig-generation { background: var(--purple); color: #fff; }
+.step-icon.ig-function { background: var(--green); color: #fff; }
+.step-icon.ig-handoff { background: var(--cyan); color: #000; }
+.step-icon.ig-agent { background: var(--blue); color: #fff; }
+.step-title { font-size: 13px; font-weight: 500; flex: 1; }
+.step-meta { font-size: 12px; color: var(--text2); }
+.step-detail { margin-left: 32px; }
+.step-detail.collapsed { display: none; }
+
+/* Sub-sections within a step */
+.sub-section { margin-bottom: 10px; }
+.sub-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.sub-content { background: var(--bg); border-radius: 4px; padding: 8px 10px; font-size: 12px; line-height: 1.6; }
+.sub-content pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; }
+.sub-content code { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; }
+
+/* Tool call card */
+.tool-card { background: var(--bg); border: 1px solid var(--surface2); border-radius: 6px; margin-bottom: 8px; overflow: hidden; }
+.tool-card-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(34,197,94,0.1); cursor: pointer; font-size: 12px; }
+.tool-card-head:hover { background: rgba(34,197,94,0.15); }
+.tool-name { font-weight: 600; color: var(--green); }
+.tool-dur { color: var(--text2); margin-left: auto; }
+.tool-card-body { padding: 8px 10px; }
+.tool-card-body.collapsed { display: none; }
+.tool-io { margin-top: 4px; }
+.tool-io-label { font-size: 10px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+.tool-io-val { background: var(--surface); border-radius: 4px; padding: 8px; font-family: 'SF Mono', Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow: auto; line-height: 1.5; }
+
+/* Message bubbles (for generation input) */
+.msg { margin: 4px 0; padding: 6px 10px; border-radius: 4px; font-size: 12px; line-height: 1.5; }
+.msg-role { font-size: 10px; color: var(--text2); font-weight: 600; margin-bottom: 2px; }
+.msg-user { background: rgba(34,197,94,0.08); border-left: 3px solid var(--green); }
+.msg-system { background: rgba(139,92,246,0.08); border-left: 3px solid var(--purple); }
+.msg-assistant { background: rgba(59,130,246,0.08); border-left: 3px solid var(--blue); }
+.msg-tool { background: rgba(245,158,11,0.08); border-left: 3px solid var(--orange); }
+.msg-text { white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow: auto; }
+
+/* Response decision box */
+.decision-box { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
+.decision-label { font-size: 10px; color: var(--purple); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.decision-text { font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 300px; overflow: auto; line-height: 1.5; }
+.decision-tool-calls { margin-top: 6px; }
+.func-call-chip { display: inline-block; padding: 2px 8px; margin: 2px 4px 2px 0; border-radius: 3px; font-size: 11px; font-weight: 600; background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+.handoff-chip { display: inline-block; padding: 2px 8px; margin: 2px 4px 2px 0; border-radius: 3px; font-size: 11px; font-weight: 600; background: rgba(6,182,212,0.15); color: var(--cyan); border: 1px solid rgba(6,182,212,0.3); }
+
+/* Guardrail result */
+.guardrail-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; }
+.guardrail-pass { color: var(--green); }
+.guardrail-fail { color: var(--red); font-weight: 600; }
+
+/* Sidebar detail */
+.sidebar-section { margin-bottom: 16px; }
+.sidebar-section h4 { font-size: 12px; color: var(--text2); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+.sidebar-kv { display: flex; gap: 8px; margin-bottom: 4px; font-size: 12px; }
+.sidebar-kv .sk { color: var(--text2); min-width: 80px; }
+.sidebar-kv .sv { color: var(--text); word-break: break-all; }
+
+.expand-btn { font-size: 11px; color: var(--blue); background: none; border: none; padding: 0; cursor: pointer; margin-top: 4px; }
+.expand-btn:hover { text-decoration: underline; }
+
+/* Session timeline */
+.session-timeline { position: relative; height: 40px; background: var(--surface); border-radius: 4px; margin-top: 12px; }
+.session-bar { position: absolute; top: 8px; height: 24px; background: var(--blue); border-radius: 3px; opacity: 0.7; min-width: 4px; }
+.session-bar:hover { opacity: 1; }
+
+/* View toggle */
+.view-toggle { display: flex; gap: 0; margin-bottom: 12px; }
+.view-btn { padding: 6px 14px; font-size: 12px; background: var(--surface); color: var(--text2); border: 1px solid var(--surface2); cursor: pointer; }
+.view-btn:first-child { border-radius: 4px 0 0 4px; }
+.view-btn:last-child { border-radius: 0 4px 4px 0; }
+.view-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+/* Waterfall (kept as alternative view) */
+.wf-row { display: flex; align-items: center; height: 24px; }
+.wf-label { width: 200px; min-width: 200px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; padding-right: 8px; color: var(--text2); }
+.wf-track { flex: 1; position: relative; height: 14px; }
+.wf-bar { position: absolute; top: 0; height: 14px; border-radius: 3px; min-width: 2px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $ = (s, p) => (p || document).querySelector(s);
+const $$ = (s, p) => [...(p || document).querySelectorAll(s)];
+
+// ── Router ──────────────────────────────────────────────────────────────
+function route() {
+  const hash = location.hash.slice(1) || '/traces';
+  if (hash === '/traces') return renderTraceList();
+  const m = hash.match(/^\/trace\/(.+)$/);
+  if (m) return renderTraceDetail(m[1]);
+  const sm = hash.match(/^\/session\/(.+)$/);
+  if (sm) return renderSession(sm[1]);
+  renderTraceList();
+}
+window.addEventListener('hashchange', route);
+
+async function api(path) {
+  const r = await fetch('/api' + path);
+  return r.json();
+}
+
+// ── Utilities ───────────────────────────────────────────────────────────
+function fmtDuration(s) {
+  if (s == null) return '—';
+  if (s < 0.001) return (s * 1000).toFixed(0) + 'µs';
+  if (s < 1) return (s * 1000).toFixed(0) + 'ms';
+  if (s < 60) return s.toFixed(1) + 's';
+  const m = Math.floor(s / 60);
+  return m + 'm' + (s % 60).toFixed(0) + 's';
+}
+function fmtTime(iso) {
+  if (!iso) return '—';
+  try { return new Date(iso).toLocaleString('zh-CN', { hour12: false, month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }); }
+  catch { return iso.slice(0, 19); }
+}
+function shortId(id, n = 8) { return id ? id.slice(0, n) + '…' : '—'; }
+function esc(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function spanDur(s) {
+  try { return (new Date(s.ended_at) - new Date(s.started_at)) / 1000; } catch { return null; }
+}
+
+// ── Trace List View ────────────────────────────────────────────────────
+async function renderTraceList() {
+  const [stats, traces, sessions] = await Promise.all([api('/stats'), api('/traces'), api('/sessions')]);
+  const app = $('#app');
+  app.innerHTML = `
+    <div class="nav"><h1>Trace Viewer</h1><button onclick="reload()">Reload</button></div>
+    <div class="stats-bar">
+      <span>Traces: <span class="val">${stats.total_traces}</span></span>
+      <span>LLM calls: <span class="val">${stats.generation_count || 0}</span></span>
+      <span>Errors: <span class="val" style="color:${Object.values(stats.tool_failure_counts||{}).some(v=>v>0)?'var(--red)':''}">${Object.values(stats.tool_failure_counts||{}).reduce((a,b)=>a+b,0)}</span></span>
+      <span>Handoffs: <span class="val">${Object.values(stats.handoff_counts||{}).reduce((a,b)=>a+b,0)}</span></span>
+      <span>Tokens: <span class="val">${(stats.total_input_tokens||0).toLocaleString()}</span> in / <span class="val">${(stats.total_output_tokens||0).toLocaleString()}</span> out</span>
+    </div>
+    <div class="filters">
+      <label>Session:</label>
+      <select id="f-session"><option value="">All</option>${sessions.map(s => `<option value="${esc(s.group_id)}">${esc(s.group_id)} (${s.trace_count})</option>`).join('')}</select>
+      <label><input type="checkbox" id="f-errors"> Has errors</label>
+    </div>
+    <table>
+      <thead><tr><th>Trace ID</th><th>Session</th><th>Spans</th><th>Duration</th><th>Agent(s)</th><th>Intent</th><th>Err</th></tr></thead>
+      <tbody id="trace-tbody"></tbody>
+    </table>`;
+  renderTraceRows(traces);
+  $('#f-session').onchange = filterTraces;
+  $('#f-errors').onchange = filterTraces;
+}
+
+function renderTraceRows(traces) {
+  const tbody = $('#trace-tbody');
+  if (!traces.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No traces found</td></tr>'; return; }
+  tbody.innerHTML = traces.map(t => `<tr>
+    <td><a href="#/trace/${t.trace_id}" class="trace-id">${shortId(t.trace_id)}</a></td>
+    <td><a href="#/session/${t.group_id}">${shortId(t.group_id)}</a></td>
+    <td>${t.span_count}</td>
+    <td>${fmtDuration(t.duration)}</td>
+    <td>${t.agents.join(', ') || '—'}</td>
+    <td>${esc(t.intent || '—')}</td>
+    <td>${t.error_count ? `<span class="badge badge-red">${t.error_count}</span>` : ''}</td>
+  </tr>`).join('');
+}
+
+async function filterTraces() {
+  const session = $('#f-session').value;
+  const hasErrors = $('#f-errors').checked;
+  let url = '/traces?';
+  if (session) url += 'session=' + encodeURIComponent(session) + '&';
+  if (hasErrors) url += 'has_errors=true&';
+  renderTraceRows(await api(url));
+}
+
+async function reload() { await api('/stats?reload=true'); route(); }
+
+// ── Trace Detail View ──────────────────────────────────────────────────
+// This is the big rewrite: show an execution flow, not just a waterfall.
+
+let _fullTrace = null;   // full trace data (with stripped gen I/O)
+let _spanIOCache = {};   // span_id -> {input, output} cached from /api/spans/{id}/io
+
+async function renderTraceDetail(traceId) {
+  const trace = await api('/traces/' + traceId);
+  if (trace.error) { $('#app').innerHTML = `<p class="empty">${esc(trace.error)}</p>`; return; }
+  _fullTrace = trace;
+  _spanIOCache = {};
+
+  const spans = trace.spans || [];
+  // Build span map
+  const spanMap = {};
+  for (const s of spans) spanMap[s.id] = s;
+
+  // Group spans by their parent turn/agent span
+  const { turns, rootInfo } = organizeSpans(spans, spanMap);
+
+  const app = $('#app');
+  app.innerHTML = `
+    <a href="#/traces" class="back-link">&larr; Back to traces</a>
+    <div class="nav" style="margin-top:4px">
+      <h1>Trace ${shortId(traceId, 12)}</h1>
+      <span style="color:var(--text2);font-size:13px">Session: <a href="#/session/${trace.group_id}">${shortId(trace.group_id)}</a> | ${spans.length} spans</span>
+    </div>
+    <div class="flow-container">
+      <div class="flow-main" id="flow-main">${renderExecutionFlow(turns, rootInfo, spanMap)}</div>
+      <div class="flow-sidebar" id="flow-sidebar">
+        <div class="sidebar-section"><h4>Trace Info</h4>
+          <div class="sidebar-kv"><span class="sk">Trace ID</span><span class="sv trace-id">${esc(traceId)}</span></div>
+          <div class="sidebar-kv"><span class="sk">Session</span><span class="sv"><a href="#/session/${trace.group_id}">${shortId(trace.group_id)}</a></span></div>
+          <div class="sidebar-kv"><span class="sk">Intent</span><span class="sv">${esc((trace.metadata||{}).intent || '—')}</span></div>
+          <div class="sidebar-kv"><span class="sk">Shop</span><span class="sv">${esc((trace.metadata||{}).shop_name || '—')}</span></div>
+        </div>
+        <div class="sidebar-section" id="sidebar-detail"><h4>Click a step for details</h4></div>
+      </div>
+    </div>`;
+
+  // Wire toggle handlers
+  $$('.turn-header', app).forEach(h => {
+    h.onclick = () => {
+      h.classList.toggle('open');
+      const body = h.nextElementSibling;
+      if (body) body.classList.toggle('collapsed');
+    };
+  });
+  $$('.step-head', app).forEach(h => {
+    h.onclick = () => {
+      const detail = h.nextElementSibling;
+      if (detail) detail.classList.toggle('collapsed');
+      // Also show in sidebar
+      const spanId = h.dataset.spanId;
+      if (spanId) showSidebarDetail(spanId);
+    };
+  });
+  $$('.tool-card-head', app).forEach(h => {
+    h.onclick = () => {
+      const body = h.nextElementSibling;
+      if (body) body.classList.toggle('collapsed');
+    };
+  });
+
+  // Open first turn by default
+  const firstHeader = $('.turn-header', app);
+  if (firstHeader) { firstHeader.click(); }
+}
+
+// ── Organize spans into a structured execution flow ──────────────────
+function organizeSpans(spans, spanMap) {
+  // Find turn spans and agent spans, group children under them
+  const turns = [];
+  const rootInfo = { agents: [], guardrails: [] };
+
+  // Sort spans by started_at
+  const sorted = [...spans].filter(s => {
+    try { return s.started_at && !isNaN(new Date(s.started_at).getTime()); } catch { return false; }
+  }).sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
+
+  // Find turn spans (custom name=turn)
+  const turnSpans = sorted.filter(s => (s.span_data||{}).type === 'custom' && (s.span_data||{}).name === 'turn');
+  // Find agent spans
+  const agentSpans = sorted.filter(s => (s.span_data||{}).type === 'agent');
+  // Find root-level guardrails (those whose parent is the task span or has no matching parent in turn/agent)
+  const taskSpanIds = new Set(sorted.filter(s => (s.span_data||{}).type === 'custom' && (s.span_data||{}).name === 'task').map(s => s.id));
+
+  // For each turn span, collect its direct children (generation, function, guardrail, handoff)
+  for (const turnSpan of turnSpans) {
+    const turnData = (turnSpan.span_data||{}).data || {};
+    const children = sorted.filter(s => s.parent_id === turnSpan.id);
+    // Separate by type
+    const generations = children.filter(s => (s.span_data||{}).type === 'generation');
+    const functions = children.filter(s => (s.span_data||{}).type === 'function');
+    const guardrails = children.filter(s => (s.span_data||{}).type === 'guardrail');
+    const handoffs = children.filter(s => (s.span_data||{}).type === 'handoff');
+
+    // Match functions to their parent generation (a gen span's children include the function calls it decided to make)
+    // Build gen -> [functions] mapping
+    const genChildren = {};
+    for (const f of functions) {
+      const parent = f.parent_id;
+      if (!genChildren[parent]) genChildren[parent] = [];
+      genChildren[parent].push(f);
+    }
+
+    turns.push({
+      span: turnSpan,
+      turnNum: turnData.turn || '?',
+      agentName: turnData.agent_name || '?',
+      duration: spanDur(turnSpan),
+      generations,
+      functions,
+      guardrails,
+      handoffs,
+      genChildren,
+    });
+  }
+
+  // Root guardrails (before any turn)
+  rootInfo.guardrails = sorted.filter(s => {
+    if ((s.span_data||{}).type !== 'guardrail') return false;
+    // Guardrails at the root level (parent is task or agent span, not a turn)
+    const pid = s.parent_id;
+    return taskSpanIds.has(pid) || agentSpans.some(a => a.id === pid);
+  });
+  rootInfo.agents = agentSpans;
+
+  return { turns, rootInfo };
+}
+
+// ── Render execution flow ────────────────────────────────────────────
+function renderExecutionFlow(turns, rootInfo, spanMap) {
+  let html = '';
+
+  // Root guardrails (input guardrails before any turn)
+  if (rootInfo.guardrails.length > 0) {
+    html += `<div class="step" style="margin-bottom:12px;border:1px solid var(--surface2);border-radius:6px;padding:10px 14px">`;
+    html += `<div class="step-head" style="margin-bottom:6px"><div class="step-icon ig-guardrail">G</div><span class="step-title">Input Guardrails</span></div>`;
+    html += `<div class="step-detail" style="margin-left:32px">`;
+    for (const g of rootInfo.guardrails) {
+      const sd = g.span_data;
+      const triggered = sd.triggered;
+      html += `<div class="guardrail-row"><span class="${triggered ? 'guardrail-fail' : 'guardrail-pass'}">${triggered ? '✗' : '✓'}</span> ${esc(sd.name)} ${triggered ? '<span class="badge badge-red">TRIGGERED</span>' : ''}</div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  // Turns
+  for (const turn of turns) {
+    html += renderTurn(turn);
+  }
+
+  return html || '<div class="empty">No spans with timing data</div>';
+}
+
+function renderTurn(turn) {
+  const { span, turnNum, agentName, duration, generations, functions, guardrails, handoffs, genChildren } = turn;
+  const isService = agentName === 'ServiceAgent';
+
+  let html = `<div class="turn-block">`;
+  html += `<div class="turn-header open"><span class="turn-num">Turn ${turnNum}</span><span class="badge ${isService ? 'badge-cyan' : 'badge-blue'}">${esc(agentName)}</span><span class="turn-duration">${fmtDuration(duration)}</span><span class="turn-chevron">▶</span></div>`;
+  html += `<div class="turn-body">`;
+
+  // Output guardrails at end of turn
+  const outGuardrails = guardrails.filter(g => (g.span_data||{}).name !== 'prompt_injection_check' && (g.span_data||{}).name !== 'pii_check');
+  const inGuardrails = guardrails.filter(g => (g.span_data||{}).name === 'prompt_injection_check' || (g.span_data||{}).name === 'pii_check');
+
+  // Input guardrails first
+  if (inGuardrails.length > 0) {
+    html += `<div class="step"><div class="step-head"><div class="step-icon ig-guardrail">G</div><span class="step-title">Input Guardrails</span></div>`;
+    html += `<div class="step-detail"><div style="display:flex;gap:12px;flex-wrap:wrap">`;
+    for (const g of inGuardrails) {
+      const sd = g.span_data;
+      html += `<span class="${sd.triggered ? 'guardrail-fail' : 'guardrail-pass'}" style="font-size:12px">${sd.triggered ? '✗' : '✓'} ${esc(sd.name)}</span>`;
+    }
+    html += `</div></div></div>`;
+  }
+
+  // Generation spans — these are the LLM calls
+  for (const gen of generations) {
+    html += renderGenerationStep(gen, genChildren[gen.id] || []);
+  }
+
+  // Standalone function calls (not children of a generation — shouldn't happen normally but just in case)
+  const orphanFuncs = functions.filter(f => !generations.some(g => g.id === f.parent_id));
+  for (const f of orphanFuncs) {
+    html += renderFunctionStep(f);
+  }
+
+  // Handoffs
+  for (const h of handoffs) {
+    const sd = h.span_data;
+    html += `<div class="step"><div class="step-head" data-span-id="${h.id}"><div class="step-icon ig-handoff">H</div><span class="step-title">Handoff: ${esc(sd.from_agent)} → ${esc(sd.to_agent)}</span></div></div>`;
+  }
+
+  // Output guardrails
+  if (outGuardrails.length > 0) {
+    html += `<div class="step"><div class="step-head"><div class="step-icon ig-guardrail">G</div><span class="step-title">Output Guardrails</span></div>`;
+    html += `<div class="step-detail"><div style="display:flex;gap:12px;flex-wrap:wrap">`;
+    for (const g of outGuardrails) {
+      const sd = g.span_data;
+      html += `<span class="${sd.triggered ? 'guardrail-fail' : 'guardrail-pass'}" style="font-size:12px">${sd.triggered ? '✗' : '✓'} ${esc(sd.name)}</span>`;
+    }
+    html += `</div></div></div>`;
+  }
+
+  html += `</div></div>`;
+  return html;
+}
+
+function renderGenerationStep(gen, childFunctions) {
+  const sd = gen.span_data || {};
+  const dur = spanDur(gen);
+  const model = sd.model || '';
+  const ioStripped = sd.input && sd.input._stripped;
+
+  let html = `<div class="step"><div class="step-head" data-span-id="${gen.id}"><div class="step-icon ig-generation">LLM</div><span class="step-title">LLM Call${model ? ' (' + esc(model) + ')' : ''}</span><span class="step-meta">${fmtDuration(dur)}</span></div>`;
+  html += `<div class="step-detail collapsed" id="gen-detail-${gen.id}">`;
+
+  // Input summary (will be loaded lazily)
+  html += `<div class="sub-section"><div class="sub-label">LLM Input</div><div class="sub-content" id="gen-input-${gen.id}"><em style="color:var(--text2)">Loading...</em></div></div>`;
+
+  // LLM Decision: what did the model decide? (text response and/or tool calls)
+  html += `<div class="sub-section"><div class="sub-label">LLM Decision</div><div id="gen-decision-${gen.id}"><em style="color:var(--text2)">Loading...</em></div></div>`;
+
+  // Tool calls that resulted from this generation
+  if (childFunctions.length > 0) {
+    html += `<div class="sub-section"><div class="sub-label">Tool Calls</div>`;
+    for (const f of childFunctions) {
+      html += renderToolCard(f);
+    }
+    html += `</div>`;
+  }
+
+  html += `</div></div>`;
+
+  // Lazy-load the gen I/O after rendering
+  setTimeout(() => loadGenIO(gen.id), 50);
+
+  return html;
+}
+
+function renderToolCard(f) {
+  const sd = f.span_data || {};
+  const dur = spanDur(f);
+  const name = sd.name || 'unknown';
+  const inputStr = typeof sd.input === 'string' ? sd.input : JSON.stringify(sd.input, null, 2);
+  const outputStr = typeof sd.output === 'string' ? sd.output : JSON.stringify(sd.output, null, 2);
+  const hasError = !!f.error;
+
+  let html = `<div class="tool-card${hasError ? ' error' : ''}">`;
+  html += `<div class="tool-card-head"><span class="tool-name">${esc(name)}</span>`;
+  if (hasError) html += `<span class="badge badge-red" style="margin-left:4px">ERROR</span>`;
+  html += `<span class="tool-dur">${fmtDuration(dur)}</span></div>`;
+  html += `<div class="tool-card-body collapsed">`;
+  html += `<div class="tool-io"><div class="tool-io-label">Input</div><div class="tool-io-val">${esc(inputStr)}</div></div>`;
+  html += `<div class="tool-io"><div class="tool-io-label">Output</div><div class="tool-io-val">${esc(outputStr)}</div></div>`;
+  if (hasError) html += `<div class="tool-io"><div class="tool-io-label">Error</div><div class="tool-io-val" style="color:var(--red)">${esc(f.error)}</div></div>`;
+  html += `</div></div>`;
+  return html;
+}
+
+function renderFunctionStep(f) {
+  const sd = f.span_data || {};
+  const dur = spanDur(f);
+  const name = sd.name || 'unknown';
+  return `<div class="step"><div class="step-head" data-span-id="${f.id}"><div class="step-icon ig-function">F</div><span class="step-title">Tool: ${esc(name)}</span><span class="step-meta">${fmtDuration(dur)}</span></div><div class="step-detail collapsed">${renderToolCardBody(f)}</div></div>`;
+}
+
+function renderToolCardBody(f) {
+  const sd = f.span_data || {};
+  const inputStr = typeof sd.input === 'string' ? sd.input : JSON.stringify(sd.input, null, 2);
+  const outputStr = typeof sd.output === 'string' ? sd.output : JSON.stringify(sd.output, null, 2);
+  let html = `<div class="tool-io"><div class="tool-io-label">Input</div><div class="tool-io-val">${esc(inputStr)}</div></div>`;
+  html += `<div class="tool-io"><div class="tool-io-label">Output</div><div class="tool-io-val">${esc(outputStr)}</div></div>`;
+  if (f.error) html += `<div class="tool-io"><div class="tool-io-label">Error</div><div class="tool-io-val" style="color:var(--red)">${esc(f.error)}</div></div>`;
+  return html;
+}
+
+// ── Lazy-load generation I/O ──────────────────────────────────────────
+async function loadGenIO(spanId) {
+  if (_spanIOCache[spanId]) {
+    renderGenIO(spanId, _spanIOCache[spanId]);
+    return;
+  }
+  const data = await api('/spans/' + spanId + '/io?truncate=8000');
+  _spanIOCache[spanId] = data;
+  renderGenIO(spanId, data);
+}
+
+function renderGenIO(spanId, data) {
+  // Render input as message bubbles
+  const inputEl = $(`#gen-input-${spanId}`);
+  if (inputEl) {
+    inputEl.innerHTML = renderInputMessages(data.input);
+  }
+
+  // Render decision (what the LLM outputted)
+  const decisionEl = $(`#gen-decision-${spanId}`);
+  if (decisionEl) {
+    decisionEl.innerHTML = renderLLMDecision(data.output);
+  }
+}
+
+function renderInputMessages(input) {
+  if (!input) return '<span style="color:var(--text2)">—</span>';
+  // Input is typically an array of {role, content} messages
+  if (Array.isArray(input)) {
+    // Check if it's message format or Response object format
+    if (input.length > 0 && input[0] && (input[0].role !== undefined || input[0].content !== undefined)) {
+      return input.map(m => {
+        const role = m.role || 'unknown';
+        let content = m.content || '';
+        if (typeof content === 'string') {
+          if (content.length > 2000) content = content.slice(0, 2000) + '...';
+        } else if (Array.isArray(content)) {
+          content = content.map(c => typeof c === 'string' ? c : (c.text || JSON.stringify(c))).join('\n');
+          if (content.length > 2000) content = content.slice(0, 2000) + '...';
+        }
+        return `<div class="msg msg-${role}"><div class="msg-role">${esc(role)}</div><div class="msg-text">${esc(content)}</div></div>`;
+      }).join('');
+    }
+    // Response object format (array of Response objects)
+    if (input.length > 0 && input[0] && input[0].output) {
+      return esc(JSON.stringify(input, null, 2).slice(0, 3000));
+    }
+    return esc(JSON.stringify(input, null, 2).slice(0, 3000));
+  }
+  if (typeof input === 'string') {
+    if (input.length > 3000) return esc(input.slice(0, 3000) + '...');
+    return esc(input);
+  }
+  const s = JSON.stringify(input, null, 2);
+  return esc(s.length > 3000 ? s.slice(0, 3000) + '...' : s);
+}
+
+function renderLLMDecision(output) {
+  if (!output) return '<span style="color:var(--text2)">—</span>';
+
+  let html = '';
+
+  // Output is typically an array of Response objects
+  // Each Response has .output which contains function_call and/or message items
+  if (Array.isArray(output)) {
+    for (const resp of output) {
+      const items = (resp && resp.output) ? resp.output : [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const type = item.type;
+
+        if (type === 'function_call') {
+          html += `<div class="decision-box"><div class="decision-label">Decided to Call Tool</div>`;
+          html += `<span class="func-call-chip">${esc(item.name)}</span>`;
+          try {
+            const args = JSON.parse(item.arguments || '{}');
+            html += `<pre style="margin-top:6px;font-size:11px;color:var(--text2)">${esc(JSON.stringify(args, null, 2))}</pre>`;
+          } catch {
+            html += `<pre style="margin-top:6px;font-size:11px;color:var(--text2)">${esc(item.arguments || '')}</pre>`;
+          }
+          html += `</div>`;
+        } else if (type === 'message') {
+          // Text response to user
+          const content = item.content || [];
+          const textParts = [];
+          for (const c of (Array.isArray(content) ? content : [content])) {
+            if (typeof c === 'string') textParts.push(c);
+            else if (c && c.type === 'output_text') textParts.push(c.text || '');
+          }
+          if (textParts.length) {
+            const text = textParts.join('\n');
+            html += `<div class="decision-box"><div class="decision-label">Response to User</div><div class="decision-text">${esc(text.length > 3000 ? text.slice(0, 3000) + '...' : text)}</div></div>`;
+          }
+        }
+      }
+    }
+  }
+
+  if (!html) {
+    // Fallback: show raw
+    const s = typeof output === 'string' ? output : JSON.stringify(output, null, 2);
+    html = `<div class="decision-box"><div class="decision-label">Raw Output</div><div class="decision-text">${esc(s.length > 3000 ? s.slice(0, 3000) + '...' : s)}</div></div>`;
+  }
+
+  return html;
+}
+
+// ── Sidebar detail (when clicking a step) ─────────────────────────────
+async function showSidebarDetail(spanId) {
+  const sidebar = $('#sidebar-detail');
+  if (!sidebar) return;
+
+  // Find span in trace data
+  const span = _fullTrace.spans.find(s => s.id === spanId);
+  if (!span) return;
+  const sd = span.span_data || {};
+
+  let html = `<h4>${esc(sd.name || sd.type || 'Span')}</h4>`;
+  html += `<div class="sidebar-kv"><span class="sk">Type</span><span class="sv"><span class="badge badge-${colorForType(sd.type)}">${sd.type || '?'}</span></span></div>`;
+  html += `<div class="sidebar-kv"><span class="sk">Duration</span><span class="sv">${fmtDuration(spanDur(span))}</span></div>`;
+  html += `<div class="sidebar-kv"><span class="sk">Started</span><span class="sv">${fmtTime(span.started_at)}</span></div>`;
+  if (span.error) html += `<div class="sidebar-kv"><span class="sk">Error</span><span class="sv" style="color:var(--red)">${esc(span.error)}</span></div>`;
+  if (sd.model) html += `<div class="sidebar-kv"><span class="sk">Model</span><span class="sv">${esc(sd.model)}</span></div>`;
+  if (sd.usage) html += `<div class="sidebar-kv"><span class="sk">Tokens</span><span class="sv">${(sd.usage.input_tokens||0).toLocaleString()} in / ${(sd.usage.output_tokens||0).toLocaleString()} out</span></div>`;
+  if (sd.type === 'handoff') html += `<div class="sidebar-kv"><span class="sk">Route</span><span class="sv">${esc(sd.from_agent)} → ${esc(sd.to_agent)}</span></div>`;
+  if (sd.type === 'guardrail') html += `<div class="sidebar-kv"><span class="sk">Triggered</span><span class="sv">${sd.triggered ? '<span style="color:var(--red)">YES</span>' : 'No'}</span></div>`;
+  if (sd.type === 'agent') {
+    html += `<div class="sidebar-kv"><span class="sk">Tools</span><span class="sv">${(sd.tools||[]).join(', ')}</span></div>`;
+    html += `<div class="sidebar-kv"><span class="sk">Handoffs</span><span class="sv">${(sd.handoffs||[]).join(', ') || '—'}</span></div>`;
+  }
+
+  sidebar.innerHTML = html;
+}
+
+function colorForType(t) {
+  const m = { agent: 'blue', custom: 'gray', generation: 'purple', function: 'green', guardrail: 'orange', handoff: 'cyan' };
+  return m[t] || 'gray';
+}
+
+// ── Session View ────────────────────────────────────────────────────────
+async function renderSession(groupId) {
+  const [summaries, sessions] = await Promise.all([
+    api('/sessions/' + encodeURIComponent(groupId)),
+    api('/sessions'),
+  ]);
+  const sess = sessions.find(s => s.group_id === groupId) || {};
+
+  let tMin = Infinity, tMax = -Infinity;
+  for (const t of summaries) {
+    if (t.started_at) {
+      const ms = new Date(t.started_at).getTime();
+      if (!isNaN(ms)) { tMin = Math.min(tMin, ms); tMax = Math.max(tMax, ms + (t.duration || 0) * 1000); }
+    }
+  }
+  const tRange = (tMax - tMin) || 1;
+
+  const app = $('#app');
+  app.innerHTML = `
+    <a href="#/traces" class="back-link">&larr; Back to traces</a>
+    <div class="nav"><h1>Session ${shortId(groupId, 12)}</h1><span style="color:var(--text2);font-size:13px">${summaries.length} traces | Total: ${fmtDuration(sess.duration || 0)}</span></div>
+    <table>
+      <thead><tr><th>#</th><th>Trace ID</th><th>Time</th><th>Spans</th><th>Duration</th><th>Agent(s)</th><th>Err</th></tr></thead>
+      <tbody>${summaries.map((t, i) => `<tr>
+        <td>${i + 1}</td>
+        <td><a href="#/trace/${t.trace_id}" class="trace-id">${shortId(t.trace_id)}</a></td>
+        <td>${fmtTime(t.started_at)}</td>
+        <td>${t.span_count}</td>
+        <td>${fmtDuration(t.duration)}</td>
+        <td>${t.agents.join(', ') || '—'}</td>
+        <td>${t.error_count ? `<span class="badge badge-red">${t.error_count}</span>` : ''}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    <h3 style="margin-top:16px;color:var(--text2);font-size:13px">Timeline</h3>
+    <div class="session-timeline">
+      ${summaries.map(t => {
+        if (!t.started_at) return '';
+        const startMs = new Date(t.started_at).getTime();
+        const left = ((startMs - tMin) / tRange * 100);
+        const width = Math.max(((t.duration || 0) * 1000 / tRange * 100), 0.5);
+        return `<div class="session-bar" style="left:${left}%;width:${width}%" title="${fmtTime(t.started_at)} — ${fmtDuration(t.duration)}"></div>`;
+      }).join('')}
+    </div>`;
+}
+
+// ── Init ────────────────────────────────────────────────────────────────
+route();
+</script>
+</body>
+</html>
