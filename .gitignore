@@ -15,6 +15,7 @@ build/
 develop.env
 production.env
 local_secrets.env
+gateway.env.local
 
 # Shop config (contains access tokens)
 scripts/shops.json
